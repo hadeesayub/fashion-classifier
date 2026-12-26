@@ -36,18 +36,21 @@ def set_seed(seed):
 class SmallCNN(nn.Module):
     """Two conv blocks + two fully connected layers."""
 
-    def __init__(self, n_classes=10):
+    def __init__(self, n_classes=10, dropout=0.0):
+        """Create the layers. dropout is the drop probability after fc1."""
         super().__init__()
+        self.dropout = nn.Dropout(dropout)
         self.conv1 = nn.Conv2d(1, 16, kernel_size=3, padding=1)
         self.conv2 = nn.Conv2d(16, 32, kernel_size=3, padding=1)
         self.fc1 = nn.Linear(32 * 7 * 7, 64)
         self.fc2 = nn.Linear(64, n_classes)
 
     def forward(self, x):
+        """Map images (N, 1, 28, 28) to class scores (N, n_classes)."""
         x = F.max_pool2d(F.relu(self.conv1(x)), 2)   # 28x28 -> 14x14
         x = F.max_pool2d(F.relu(self.conv2(x)), 2)   # 14x14 -> 7x7
         x = x.flatten(1)
-        x = F.relu(self.fc1(x))
+        x = self.dropout(F.relu(self.fc1(x)))
         return self.fc2(x)
 
 
@@ -102,6 +105,7 @@ def evaluate(model, loader, device, noise_std=0.0, seed=0):
 
 
 def per_class_accuracy(res):
+    """Return {class name: accuracy} from an evaluate() result."""
     out = {}
     for c, name in enumerate(CLASSES):
         mask = res["labels"] == c
@@ -110,6 +114,7 @@ def per_class_accuracy(res):
 
 
 def plot_confusion(res, path, title):
+    """Save the confusion matrix of an evaluate() result as an image."""
     k = len(CLASSES)
     idx = res["labels"] * k + res["preds"]
     cm = torch.bincount(idx, minlength=k * k).reshape(k, k).numpy()
@@ -156,6 +161,7 @@ def plot_failures(res, path, title, k=16):
 
 
 def main():
+    """Parse arguments, train, evaluate and save the results."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--lr", type=float, default=1e-3)
@@ -163,6 +169,8 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--train-noise", type=float, default=0.0,
                         help="std of Gaussian noise added to training images")
+    parser.add_argument("--dropout", type=float, default=0.0,
+                        help="dropout probability after the first dense layer")
     parser.add_argument("--out", type=str, default="runs/run1")
     args = parser.parse_args()
 
@@ -183,7 +191,7 @@ def main():
     val_loader = DataLoader(val_set, batch_size=512)
     test_loader = DataLoader(test_set, batch_size=512)
 
-    model = SmallCNN().to(device)
+    model = SmallCNN(dropout=args.dropout).to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
 
     history = []
