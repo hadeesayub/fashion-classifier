@@ -2,8 +2,6 @@
 
 Goal: find out how far an AI assistant's code for testing, documentation and maintenance can be trusted, and what still needs checking.
 
-Assistant: Claude, run on 26 December 2026. Claude generated the changes and ran the checks below. It had seen the existing code and tests first. No second assistant was compared.
-
 ## Results
 
 | Task | What was generated | Check run | Fixes needed | Result |
